@@ -6,6 +6,7 @@ from __future__ import annotations
 import ctypes
 import json
 import re
+import subprocess
 import sys
 import threading
 import tkinter as tk
@@ -28,10 +29,12 @@ from sync import (
     test_connection,
 )
 
-try:
-    ctypes.windll.shcore.SetProcessDpiAwareness(1)
-except Exception:
-    pass
+if sys.platform == "win32":
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        pass
+# Linux：Tk 9 自行从 Xft/GTK 设置读取缩放，无需（也无法）手动声明 DPI 感知。
 
 BG = "#161616"
 CARD = "#2B2B2B"
@@ -86,8 +89,27 @@ EMPTY_PROVIDERS_GUIDE = "还没有自定义供应商：点右上角「+ 添加�
 MODEL_ID_CTRL_RE = re.compile(r"[\r\n\t\x00-\x1f\x7f]+")
 
 BUILTIN_DB_PATH = Path(__file__).with_name("builtin_model_rules.json")
-ZCODE_BUILTIN_PATH = Path("D:/zcode/resources/config/provider/zcode-builtin.json")
 _builtin_rules_cache: list[tuple[re.Pattern, dict]] | None = None
+
+
+def _zcode_builtin_path() -> Path | None:
+    """按平台定位 ZCode 桌面端自带的内置供应商规则；找不到返回 None（回退快照）。"""
+    if sys.platform == "win32":
+        candidates = [Path("D:/zcode/resources/config/provider/zcode-builtin.json")]
+    else:
+        home = Path.home()
+        candidates = [
+            # Linux 安装版（版本/端点目录会变化，取排序靠后的最新版本）
+            *sorted(home.glob(".zcode/v2/runtime/provider/*/*/*/zcode-builtin.json"), reverse=True),
+            # AppImage 挂载点（应用运行时存在）
+            *sorted(Path("/tmp").glob(".mount_ZCode-*/resources/config/provider/zcode-builtin.json")),
+            Path("/opt/ZCode/resources/config/provider/zcode-builtin.json"),
+            Path("/usr/share/zcode/resources/config/provider/zcode-builtin.json"),
+        ]
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
 
 
 def _load_builtin_rules() -> list[tuple[re.Pattern, dict]]:
@@ -104,7 +126,10 @@ def _load_builtin_rules() -> list[tuple[re.Pattern, dict]]:
     if not isinstance(db, dict):
         db = {}
     try:
-        zrules = json.loads(ZCODE_BUILTIN_PATH.read_text(encoding="utf-8"))["config"][
+        zcode_builtin = _zcode_builtin_path()
+        if zcode_builtin is None:
+            raise OSError("未找到 ZCode 内置供应商规则文件")
+        zrules = json.loads(zcode_builtin.read_text(encoding="utf-8"))["config"][
             "modelConfigRules"
         ]["modelRules"]
     except (OSError, ValueError, KeyError, TypeError):
@@ -1201,11 +1226,25 @@ class App(tk.Tk):
         super().destroy()
 
     def _fonts(self) -> None:
-        family = "Microsoft YaHei UI"
         available = set(tkfont.families())
-        if family not in available:
-            family = "Segoe UI" if "Segoe UI" in available else "TkDefaultFont"
-        mono = "Cascadia Mono" if "Cascadia Mono" in available else "Consolas"
+        if sys.platform == "win32":
+            ui_candidates = ["Microsoft YaHei UI", "Segoe UI"]
+            mono_candidates = ["Cascadia Mono", "Consolas"]
+        else:
+            # Linux：UI 优先带完整中日韩字形的 Noto CJK；等宽同理（可含中文）
+            ui_candidates = [
+                "Noto Sans CJK SC",
+                "Noto Sans SC",
+                "WenQuanYi Micro Hei",
+                "Droid Sans Fallback",
+            ]
+            mono_candidates = [
+                "Noto Sans Mono CJK SC",
+                "Noto Sans Mono CJK TC",
+                "DejaVu Sans Mono",
+            ]
+        family = next((name for name in ui_candidates if name in available), "TkDefaultFont")
+        mono = next((name for name in mono_candidates if name in available), family)
         self.fonts = {
             "ui": tkfont.Font(family=family, size=11),
             # R6-3：主窗/弹窗标题拆档。校准实测（150% DPI，ink≈linespace×35/47）：
@@ -1229,11 +1268,31 @@ class App(tk.Tk):
 
     def _dark_titlebar(self) -> None:
         try:
-            hwnd = ctypes.windll.user32.GetParent(self.winfo_id())
-            value = ctypes.c_int(1)
-            ctypes.windll.dwmapi.DwmSetWindowAttribute(
-                hwnd, 20, ctypes.byref(value), ctypes.sizeof(value)
-            )
+            if sys.platform == "win32":
+                hwnd = ctypes.windll.user32.GetParent(self.winfo_id())
+                value = ctypes.c_int(1)
+                ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                    hwnd, 20, ctypes.byref(value), ctypes.sizeof(value)
+                )
+            elif self.tk.call("tk", "windowingsystem") == "x11":
+                # Linux/X11（含 Wayland 下的 XWayland）：GTK 深色变体提示，尽力而为
+                subprocess.run(
+                    [
+                        "xprop",
+                        "-id",
+                        str(self.winfo_id()),
+                        "-f",
+                        "_GTK_THEME_VARIANT",
+                        "8u",
+                        "-set",
+                        "_GTK_THEME_VARIANT",
+                        "dark",
+                    ],
+                    check=False,
+                    timeout=2,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
         except Exception:
             pass
 

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=获取模型列表
+GenericName=ZCode 模型列表同步
+Comment=从供应商拉取模型列表并写入 ZCode 配置（关窗即退出）
+Exec=/home/bh4hap/.zcode/workspace/default/zcode-provider-sync/获取模型列表.sh
+Icon=preferences-system
+Terminal=false
+Categories=Utility;
+StartupNotify=true

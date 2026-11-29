@@ -8,20 +8,22 @@ disable-model-invocation: true
 
 官方设置页没有获取按钮。本技能打开一个一次性窗口：选模型用列表，关掉窗口进程就退出，不占后台。
 
-项目已放在：
+项目已放在（Linux 版）：
 
-`E:\fascinating project\zcode-provider-sync`
+`~/.zcode/workspace/default/zcode-provider-sync`
 
 ## 打开
 
-桌面快捷方式「获取模型列表」，或双击：
-
-`E:\fascinating project\zcode-provider-sync\获取模型列表.bat`
-
-或：
+应用菜单/桌面「获取模型列表」，或终端：
 
 ```bash
-pythonw "E:/fascinating project/zcode-provider-sync/app.py"
+~/.zcode/workspace/default/zcode-provider-sync/获取模型列表.sh
+```
+
+或直接：
+
+```bash
+python3 ~/.zcode/workspace/default/zcode-provider-sync/app.py
 ```
 
 不要后台起 HTTP 服务，不要托盘。
@@ -36,4 +38,4 @@ pythonw "E:/fascinating project/zcode-provider-sync/app.py"
 
 ## 完成标准
 
-窗口里能看到拉到的模型并写入；任务管理器里关窗后没有残留 python/pythonw。
+窗口里能看到拉到的模型并写入；关窗后 `pgrep -af "python3 app.py"` 没有残留进程。

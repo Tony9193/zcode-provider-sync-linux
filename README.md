@@ -1,4 +1,6 @@
-# ZCode 获取模型列表
+# ZCode 获取模型列表 · Linux 版
+
+> 🐧 **Linux 移植版**：fork 自 [Lyn-Linyanhe/zcode-provider-sync](https://github.com/Lyn-Linyanhe/zcode-provider-sync)（Windows 原版），适配 Fedora / GNOME Wayland 等 Linux 桌面，改动见下方「Linux 适配说明」。
 
 给 [ZCode](https://github.com/zai-org/ZCode)（智谱）桌面端补一个官方没有的能力：在「模型设置」里按 **Base URL + API Key 自动拉取模型列表**，不用再手填模型 ID。
 
@@ -33,11 +35,23 @@ ZCode 官方的自定义供应商页面需要手动填写模型 ID 和参数。�
 
 ## 使用
 
-- 双击本目录的 `获取模型列表.bat`，或 `pythonw app.py`
+- Windows：双击本目录的 `获取模型列表.bat`，或 `pythonw app.py`
+- **Linux（本机已适配）**：应用菜单/桌面「获取模型列表」，或 `./获取模型列表.sh`，或 `python3 app.py`（需 `python3-tkinter`，Fedora 默认已装）
 - 改完点「保存当前供应商」，再回 ZCode 设置页刷新；编辑弹窗的「应用到列表」只更新待保存内容。
 - 切换供应商、重新读取或关闭前，工具会提示处理未保存修改。保存前若检测到配置已被其他窗口修改，则拒绝覆盖，请重新读取后再编辑。
 - 尽量避免在 ZCode 和本工具中同时保存配置：ZCode 不参与本工具的文件锁，版本检查无法完全消除两个进程同时写入的竞态。
 - 或直接下载 [最新 Release](https://github.com/Lyn-Linyanhe/zcode-provider-sync/releases/latest)：Python 3.10+（仅标准库，无第三方依赖），Windows 10/11
+
+## Linux 适配说明
+
+本目录在上游基础上做了跨平台移植（Linux/Fedora + GNOME Wayland 验证）：
+
+- 字体：UI 依次尝试 Noto Sans CJK SC → Noto Sans SC → 文泉驿 → Droid Sans Fallback；等宽用 Noto Sans Mono CJK SC，Windows 字体名仅在 Windows 下生效
+- DPI：Windows 才手动声明 DPI 感知；Linux 由 Tk 9 从 Xft/GTK 设置自动读取
+- 暗色标题栏：Windows 用 DWM API；Linux/X11 尽力设置 `_GTK_THEME_VARIANT=dark`，Wayland 由合成器跟随系统主题
+- ZCode 内置供应商规则：不再硬编码 `D:/zcode/...`，Linux 下按顺序探测 `~/.zcode/v2/runtime/provider/*/*/*/zcode-builtin.json`（取最新版本）、AppImage 挂载点 `/tmp/.mount_ZCode-*/...`、`/opt/ZCode/...`、`/usr/share/zcode/...`；全部缺失时回退内置库快照
+- 配置文件锁：上游已含 POSIX `fcntl` 分支，无需改动
+- 新增 `获取模型列表.sh` 启动器与 `zcode-model-picker.desktop` 桌面入口（已装到 `~/.local/share/applications` 与 `~/桌面`）
 
 ## English
 
