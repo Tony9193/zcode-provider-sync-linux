@@ -204,8 +204,14 @@ class CatalogTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "models.json"
             path.write_text(json.dumps(database), encoding="utf-8")
+            missing = Path(tmp) / "missing.json"
+            # Windows 版用模块级 ZCODE_BUILTIN_PATH；Linux 版改用 _zcode_builtin_path()。
+            if hasattr(app, "_zcode_builtin_path"):
+                zcode_patch = patch.object(app, "_zcode_builtin_path", return_value=missing)
+            else:
+                zcode_patch = patch.object(app, "ZCODE_BUILTIN_PATH", missing)
             with patch.object(app, "BUILTIN_DB_PATH", path), \
-                 patch.object(app, "ZCODE_BUILTIN_PATH", Path(tmp) / "missing.json"), \
+                 zcode_patch, \
                  patch.object(app, "_builtin_rules_cache", None):
                 return app._builtin_model_info(model_id)
 
